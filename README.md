@@ -1,12 +1,12 @@
-\# AI-Powered Multi-Agent Data Analyst
+# AI-Powered Multi-Agent Data Analyst
 
 
 
-\## 🚀 Live Demo
+## 🚀 Live Demo
 
 
 
-\*\*Try the application here:\*\*  
+*\*Try the application here:\*\*  
 
 https://mahendra0728-ai-powered-multi-agent-data-analyst-app-ezri3h.streamlit.app/
 
