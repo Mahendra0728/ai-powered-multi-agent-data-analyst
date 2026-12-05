@@ -648,6 +648,10 @@ def _compact_json(value, max_chars=18000):
 def _call_gemini_json(prompt, cache_key, attempts=2):
     """Call Gemini and validate that its response is JSON."""
 
+    # Reporting evidence can contain raw rows, labels, and values. This guard
+    # prevents future call paths from accidentally exporting it.
+    raise RuntimeError("External AI is disabled for report insights; reporting is local-only.")
+
     errors = []
 
     for attempt in range(attempts):
@@ -757,8 +761,16 @@ def _generate_visualization_insights(visualizations):
     Maximum of 3 insights per chart.
     """
 
+    # Plotly traces may embed raw labels and values. Never export them.
     visualization_insights = {}
     errors = {}
+
+    if isinstance(visualizations, dict):
+        for chart_name in visualizations:
+            visualization_insights[chart_name] = [
+                "This visualization was rendered locally from the current session's data."
+            ]
+    return visualization_insights, errors
 
     if not isinstance(visualizations, dict):
         return visualization_insights, errors
@@ -1003,57 +1015,13 @@ Return ONLY JSON:
 # ==========================================================
 
 def _generate_all_report_insights(report_results):
-
-    insights = {}
-    errors = {}
-
-    for section_name, section_data in report_results.items():
-
-        # Each visualization is handled separately.
-        if section_name == "Data Visualization":
-            continue
-
-        try:
-
-            insights[section_name] = _generate_section_insight(
-                section_name,
-                section_data
-            )
-
-            if not insights[section_name]:
-
-                errors[section_name] = (
-                    "Gemini returned no supported findings for this section."
-                )
-
-        except Exception as exc:
-
-            insights[section_name] = []
-
-            errors[section_name] = (
-                f"{type(exc).__name__}: {exc}"
-            )
-
-    try:
-
-        conclusion = _generate_overall_conclusion(
-            insights,
-            report_results
-        )
-
-    except Exception as exc:
-
-        conclusion = []
-
-        errors["Overall Report Conclusion"] = (
-            f"{type(exc).__name__}: {exc}"
-        )
-
-    return {
-        "insights": insights,
-        "overall_conclusion": conclusion,
-        "generation_errors": errors
-    }
+    # Report evidence often includes record-derived tables and chart labels.
+    # Keep reporting fully local rather than sending any such evidence to AI.
+    insights = {name: ["This section was generated locally from the current session's data."]
+                for name in report_results if name != "Data Visualization"}
+    return {"insights": insights,
+            "overall_conclusion": ["Report findings were generated locally; no report data was sent to an external AI service."],
+            "generation_errors": {}}
 
 
 # ==========================================================

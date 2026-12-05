@@ -4,6 +4,7 @@ import pandas as pd
 
 from utils.gemini_utils import generate_response
 from utils.determinism import dataframe_fingerprint
+from utils.privacy_utils import build_private_metadata, restore_aliases, safe_cache_key
 
 
 class DashboardRuleGenerator:
@@ -47,6 +48,7 @@ class DashboardRuleGenerator:
         if df is None or df.empty:
             raise ValueError("Dataset is empty.")
 
+        metadata, aliases = build_private_metadata(df)
         columns_info = []
 
         for column in df.columns:
@@ -54,31 +56,15 @@ class DashboardRuleGenerator:
             columns_info.append({
                 "column": column,
                 "dtype": str(df[column].dtype),
-                "sample_values": (
-                    df[column]
-                    .dropna()
-                    .astype(str)
-                    .head(5)
-                    .tolist()
-                ),
                 "unique_values": int(df[column].nunique()),
                 "missing_values": int(df[column].isna().sum())
             })
 
-        converted_results = self._convert_analysis_results(
-            analysis_results
-        )
+        # Result tables can contain records and category values. Keep them
+        # local; the external planner receives only the private schema.
+        converted_results = {"analysis_available": bool(analysis_results)}
 
-        if isinstance(analysis_summary, pd.DataFrame):
-            converted_summary = (
-                analysis_summary
-                .head(30)
-                .to_dict(orient="records")
-            )
-        elif isinstance(analysis_summary, pd.Series):
-            converted_summary = analysis_summary.to_dict()
-        else:
-            converted_summary = analysis_summary
+        converted_summary = {"summary_available": analysis_summary is not None}
 
         prompt = f"""
 You are an expert data analyst and dashboard designer.
@@ -86,8 +72,11 @@ You are an expert data analyst and dashboard designer.
 Generate a professional dashboard configuration based
 on the actual dataset and Data Analysis Agent findings.
 
-DATASET INFORMATION:
-{json.dumps(columns_info, default=str, indent=2)}
+DATASET INFORMATION (privacy-minimized aliases):
+{json.dumps(metadata, default=str, indent=2)}
+
+PRIVACY: Use only C### aliases. Do not request records, names, job roles,
+actual category values, analysis result rows, or sample values.
 
 DATA ANALYSIS RESULTS:
 {json.dumps(converted_results, default=str, indent=2)}
@@ -215,7 +204,7 @@ Required structure:
 }}
 """
 
-        response = generate_response(prompt, cache_key=dataframe_fingerprint(df))
+        response = generate_response(prompt, cache_key=safe_cache_key(metadata, "dashboard"))
 
         if not response:
             raise ValueError("Gemini returned an empty response.")
@@ -291,4 +280,4 @@ Required structure:
                         f"Invalid chart column: {column}"
                     )
 
-        return rules
+        return restore_aliases(rules, aliases)

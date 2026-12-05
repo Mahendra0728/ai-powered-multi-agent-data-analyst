@@ -3,6 +3,7 @@ import hashlib
 import pandas as pd
 import html
 import textwrap
+import secrets
 from pathlib import Path
 import plotly.express as px
 
@@ -49,6 +50,9 @@ for key, value in defaults.items():
 
     if key not in st.session_state:
         st.session_state[key] = value
+
+if "session_report_id" not in st.session_state:
+    st.session_state["session_report_id"] = secrets.token_urlsafe(16)
 
 
 def reset_dashboard():
@@ -108,7 +112,7 @@ def prepare_dashboard_and_report(result):
             visualizations=result.get("visualizations", {}),
             dashboard_rules=dashboard_rules,
             dashboard_data=dashboard_data,
-            output_path="reports/data_analysis_report.html"
+            output_path=("reports/" + st.session_state["session_report_id"] + "/data_analysis_report.html")
         )
         result["report_path"] = str(report_path)
         result["reporting_status"] = "success"

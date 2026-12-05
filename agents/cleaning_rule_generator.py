@@ -5,6 +5,8 @@ import pandas as pd
 from utils.gemini_utils import generate_response
 from utils.json_utils import parse_json_response
 from utils.determinism import dataframe_fingerprint
+from utils.privacy_utils import (build_private_metadata, local_category_rules,
+                                 restore_aliases, safe_cache_key)
 
 
 class CleaningRuleGenerator:
@@ -16,6 +18,7 @@ class CleaningRuleGenerator:
                 "Cannot generate cleaning rules for an empty dataset."
             )
 
+        metadata, aliases = build_private_metadata(df)
         columns_info = {}
 
         # Maximum unique categories sent to Gemini per column
@@ -27,7 +30,6 @@ class CleaningRuleGenerator:
 
             columns_info[column] = {
                 "data_type": str(column_data.dtype),
-                "sample_values": column_data.dropna().head(5).tolist(),
                 "missing_values": int(column_data.isna().sum()),
                 "unique_values_count": int(column_data.nunique())
             }
@@ -42,26 +44,22 @@ class CleaningRuleGenerator:
 
             unique_count = column_data.nunique(dropna=True)
 
-            # Send actual unique values for manageable categorical columns
+            # Category values remain local. This legacy local branch is never
+            # included in the outbound metadata below.
             if (
                 is_categorical
                 and 1 < unique_count <= MAX_CATEGORIES
             ):
 
-                columns_info[column]["unique_values"] = (
-                    column_data
-                    .dropna()
-                    .astype(str)
-                    .unique()
-                    .tolist()
-                )
-
-                columns_info[column]["category_mapping_allowed"] = True
+                columns_info[column]["category_mapping_allowed"] = False
 
             else:
 
                 columns_info[column]["category_mapping_allowed"] = False
 
+
+        # Discard raw values before constructing the outbound prompt.
+        columns_info = metadata
 
         prompt = f"""
         You are an expert data cleaning specialist.
@@ -69,6 +67,10 @@ class CleaningRuleGenerator:
         Examine the following dataset information:
 
         {json.dumps(columns_info, default=str)}
+
+        PRIVACY: C### aliases replace real column names. This metadata contains
+        no records or category values. Do not request, infer, or emit values,
+        names, job roles, category mappings, or direct replacements.
 
         Generate suitable data cleaning rules.
 
@@ -204,12 +206,7 @@ class CleaningRuleGenerator:
         Do not include explanations or Markdown code fences.
         """
 
-        response = generate_response(prompt, cache_key=dataframe_fingerprint(df))
-
-        print(
-            "Cleaning Gemini Raw Response:",
-            repr(response)
-        )
+        response = generate_response(prompt, cache_key=safe_cache_key(metadata, "cleaning"))
 
         cleaning_rules = parse_json_response(
             response,
@@ -217,4 +214,13 @@ class CleaningRuleGenerator:
             "cleaning rules"
         )
 
+        cleaning_rules = restore_aliases(cleaning_rules, aliases)
+        # AI may not create value-level rules. Apply only deterministic local
+        # whitespace/case normalization discovered from the in-memory data.
+        for rules in cleaning_rules.values():
+            if isinstance(rules, dict):
+                rules.pop("standardize_categories", None)
+                rules.pop("mapping", None)
+        for column, rules in local_category_rules(df).items():
+            cleaning_rules.setdefault(column, {}).update(rules)
         return cleaning_rules

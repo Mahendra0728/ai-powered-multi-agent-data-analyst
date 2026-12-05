@@ -3,6 +3,7 @@ import json
 from utils.gemini_utils import generate_response
 from utils.json_utils import parse_json_response
 from utils.determinism import dataframe_fingerprint
+from utils.privacy_utils import build_private_metadata, restore_aliases, safe_cache_key
 
 
 class AnalysisRuleGenerator:
@@ -11,20 +12,16 @@ class AnalysisRuleGenerator:
         if df is None or df.empty:
             raise ValueError("Cannot generate analysis rules for an empty dataset.")
 
-        columns_info = {}
-
-        for column in df.columns:
-            columns_info[column] = {
-                "data_type": str(df[column].dtype),
-                "sample_values": df[column].dropna().head(5).tolist(),
-                "unique_values": int(df[column].nunique())
-            }
+        metadata, aliases = build_private_metadata(df)
 
         prompt = f"""
         You are an expert data analyst.
 
         Examine this dataset information:
-        {json.dumps(columns_info, default=str)}
+        {json.dumps(metadata, default=str)}
+
+        Privacy rules: aliases (C###) replace real column names. Do not ask
+        for records, sample values, names, roles, or category values.
 
         Generate 3 to 6 useful data analysis rules.
 
@@ -78,9 +75,9 @@ class AnalysisRuleGenerator:
         }}
         """
 
-        response = generate_response(prompt, cache_key=dataframe_fingerprint(df))
+        response = generate_response(prompt, cache_key=safe_cache_key(metadata, "analysis"))
         analysis_rules = parse_json_response(
             response, dict, "analysis rules"
         )
 
-        return analysis_rules
+        return restore_aliases(analysis_rules, aliases)

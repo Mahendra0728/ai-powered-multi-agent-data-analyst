@@ -1,0 +1,4 @@
+[server]
+# Allows uploads up to 500 MB. The host's available RAM and request limits
+# still apply; this setting does not reserve memory or make oversized files safe.
+maxUploadSize = 500

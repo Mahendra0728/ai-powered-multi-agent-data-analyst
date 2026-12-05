@@ -4,6 +4,7 @@ import json
 from utils.gemini_utils import generate_response
 from utils.json_utils import parse_json_response
 from utils.determinism import dataframe_fingerprint
+from utils.privacy_utils import build_private_metadata, restore_aliases, safe_cache_key
 
 
 class ValidationRuleGenerator:
@@ -13,22 +14,17 @@ class ValidationRuleGenerator:
         if df is None or df.empty:
             raise ValueError("Cannot generate validation rules for an empty dataset.")
 
-        columns_info = {}
-
-        for column in df.columns:
-            columns_info[column] = {
-                "data_type": str(df[column].dtype),
-                "sample_values": df[column].dropna().head(5).tolist(),
-                "missing_values": int(df[column].isna().sum()),
-                "unique_values": int(df[column].nunique())
-            }
+        metadata, aliases = build_private_metadata(df)
 
         prompt = f"""
         You are an expert data validation specialist.
 
         Examine this dataset information:
 
-        {json.dumps(columns_info, default=str)}
+        {json.dumps(metadata, default=str)}
+
+        Privacy: use aliases only. Never request records, names, role values,
+        category values, or allowed_values. Do not create categorical rules.
 
         Generate useful data validation rules.
 
@@ -100,16 +96,14 @@ class ValidationRuleGenerator:
         """
 
         # Generate rules using Gemini
-        response = generate_response(prompt, cache_key=dataframe_fingerprint(df))
-
-        print("Validation Gemini Raw Response:", repr(response))
+        response = generate_response(prompt, cache_key=safe_cache_key(metadata, "validation"))
 
         # Parse Gemini response into a Python dictionary
-        validation_rules = parse_json_response(
+        validation_rules = restore_aliases(parse_json_response(
             response,
             dict,
             "validation rules"
-        )
+        ), aliases)
 
         # Check supported validation types
         required_fields = {
@@ -128,6 +122,9 @@ class ValidationRuleGenerator:
                 )
 
             rule_type = rule.get("type")
+
+            if rule_type == "categorical":
+                raise ValueError("Categorical value validation is local-only and not AI generated.")
 
             if rule_type not in required_fields:
                 raise ValueError(

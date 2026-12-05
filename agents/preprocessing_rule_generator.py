@@ -3,6 +3,7 @@ import json
 from utils.gemini_utils import generate_response
 from utils.json_utils import parse_json_response
 from utils.determinism import dataframe_fingerprint
+from utils.privacy_utils import build_private_metadata, restore_aliases, safe_cache_key
 
 
 class PreprocessingRuleGenerator:
@@ -11,20 +12,15 @@ class PreprocessingRuleGenerator:
         if df is None or df.empty:
             raise ValueError("Cannot generate preprocessing rules for an empty dataset.")
 
-        columns_info = {}
-
-        for column in df.columns:
-            columns_info[column] = {
-                "data_type": str(df[column].dtype),
-                "sample_values": df[column].dropna().head(5).tolist(),
-                "missing_values": int(df[column].isna().sum())
-            }
+        metadata, aliases = build_private_metadata(df)
 
         prompt = f"""
         You are an expert data preprocessing specialist.
 
         Examine this dataset information:
-        {json.dumps(columns_info, default=str)}
+        {json.dumps(metadata, default=str)}
+
+        Privacy: C### aliases replace real column names; do not request values.
 
         Identify useful date-based preprocessing transformations.
 
@@ -54,9 +50,9 @@ class PreprocessingRuleGenerator:
         }}
         """
 
-        response = generate_response(prompt, cache_key=dataframe_fingerprint(df))
+        response = generate_response(prompt, cache_key=safe_cache_key(metadata, "preprocessing"))
         preprocessing_rules = parse_json_response(
             response, dict, "preprocessing rules"
         )
 
-        return preprocessing_rules
+        return restore_aliases(preprocessing_rules, aliases)

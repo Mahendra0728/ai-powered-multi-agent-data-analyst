@@ -1,11 +1,7 @@
 from google import genai
 from google.genai import errors
 from dotenv import load_dotenv
-import hashlib
-import json
 import os
-from pathlib import Path
-import tempfile
 
 load_dotenv()
 
@@ -28,49 +24,11 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 
 MODEL_NAME = "gemini-3.5-flash-lite"
-CACHE_VERSION = "gemini-rule-cache-v1"
-CACHE_DIR = Path(__file__).resolve().parents[1] / ".agent_cache" / "gemini_responses"
-
-
-def _cache_path(prompt, cache_key=None):
-    material = json.dumps(
-        {
-            "version": CACHE_VERSION,
-            "model": MODEL_NAME,
-            "cache_key": cache_key,
-            "prompt": prompt,
-        },
-        sort_keys=True,
-        ensure_ascii=False,
-        default=str,
-    )
-
-    key = hashlib.sha256(material.encode("utf-8")).hexdigest()
-    return CACHE_DIR / f"{key}.json"
+CACHE_VERSION = "gemini-rule-cache-v2-private"
 
 
 def generate_response(prompt, cache_key=None):
-    """Return Gemini output, reusing the first successful response for the
-    exact same dataset fingerprint, prompt and model. The calling agent still
-    executes and parses/validates the response on every workflow run.
-    """
-
-    path = _cache_path(prompt, cache_key)
-
-    if path.exists():
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-
-            if (
-                payload.get("version") == CACHE_VERSION
-                and isinstance(payload.get("response"), str)
-            ):
-                print(f"Gemini rule cache hit: {path.stem[:12]}")
-                return payload["response"]
-
-        except (OSError, json.JSONDecodeError):
-            # Ignore corrupt cache entries and regenerate.
-            pass
+    """Send one privacy-minimized prompt without a shared on-disk cache."""
 
     try:
         response = client.interactions.create(
@@ -83,28 +41,8 @@ def generate_response(prompt, cache_key=None):
         if not isinstance(output_text, str) or not output_text.strip():
             raise RuntimeError("Gemini returned an empty response.")
 
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-
-        payload = {
-            "version": CACHE_VERSION,
-            "model": MODEL_NAME,
-            "response": output_text
-        }
-
-        # Atomic write prevents partially-written cache files.
-        with tempfile.NamedTemporaryFile(
-            "w",
-            encoding="utf-8",
-            dir=CACHE_DIR,
-            delete=False,
-            suffix=".tmp"
-        ) as temp_file:
-            json.dump(payload, temp_file, ensure_ascii=False, indent=2)
-            temp_name = temp_file.name
-
-        os.replace(temp_name, path)
-
-        print(f"Gemini rule cache saved: {path.stem[:12]}")
+        # Do not persist provider responses. A process-global disk cache can
+        # leak one Streamlit user's outputs to another session.
         return output_text
 
     except errors.APIError as e:
