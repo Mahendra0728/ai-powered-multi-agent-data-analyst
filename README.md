@@ -6,13 +6,13 @@
 
 
 
-*\*Try the application here:\*\*  
+**Try the application here:**  
 
 https://mahendra0728-ai-powered-multi-agent-data-analyst-app-ezri3h.streamlit.app/
 
 
 
-\## 📌 Project Overview
+## 📌 Project Overview
 
 
 
@@ -32,31 +32,31 @@ Users can upload datasets, perform automated data analysis, explore interactive 
 
 
 
-\## 🛠️ Tools \& Technologies
+## 🛠️ Tools & Technologies
 
 
 
-\- \*\*Programming Language:\*\* Python
+- **Programming Language:** Python
 
-\- \*\*Data Manipulation:\*\* Pandas
+- **Data Manipulation:** Pandas
 
-\- \*\*Data Visualization:\*\* Plotly
+- **Data Visualization:** Plotly
 
-\- \*\*AI Workflow Orchestration:\*\* LangGraph
+- **AI Workflow Orchestration:** LangGraph
 
-\- \*\*Large Language Model:\*\* Google Gemini API
+- **Large Language Model:** Google Gemini API
 
-\- \*\*Web Application:\*\* Streamlit
+- **Web Application:** Streamlit
 
-\- \*\*Database Connectivity:\*\* SQLAlchemy
+- **Database Connectivity:** SQLAlchemy
 
-\- \*\*Version Control:\*\* Git
+- **Version Control:** Git
 
-\- \*\*Code Hosting:\*\* GitHub
+- **Code Hosting:** GitHub
 
 
 
-\## 🤖 Multi-Agent Architecture
+## 🤖 Multi-Agent Architecture
 
 
 
@@ -64,35 +64,35 @@ The project consists of seven specialized agents:
 
 
 
-\### 1. Data Loading Agent
+### 1. Data Loading Agent
 
-\- Loads datasets into the application.
+- Loads datasets into the application.
 
-\- Supports the initial data-loading process.
+- Supports the initial data-loading process.
 
-\- Prepares the dataset for subsequent analysis stages.
-
-
-
-\### 2. Data Profiling Agent
-
-\- Examines dataset structure and dimensions.
-
-\- Identifies data types and missing values.
-
-\- Generates an overview of the dataset.
-
-\- Helps understand the overall data quality.
+- Prepares the dataset for subsequent analysis stages.
 
 
 
-\### 3. Data Validation Agent
+### 2. Data Profiling Agent
 
-\- Checks the dataset against predefined validation rules.
+- Examines dataset structure and dimensions.
 
-\- Identifies data quality issues.
+- Identifies data types and missing values.
 
-\- Detects invalid or inconsistent values.
+- Generates an overview of the dataset.
+
+- Helps understand the overall data quality.
+
+
+
+### 3. Data Validation Agent
+
+- Checks the dataset against predefined validation rules.
+
+- Identifies data quality issues.
+
+- Detects invalid or inconsistent values.
 
 
 
