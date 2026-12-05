@@ -1045,6 +1045,12 @@ st.write(
     "to perform automated data analysis using multiple AI agents."
 )
 
+st.caption(
+    "Privacy Notice: Your data stays private. Original dataset records are "
+    "processed within the application, with only essential, non-identifiable "
+    "information shared externally for AI-powered insights."
+)
+
 
 # ==========================================================
 # 10. DATA SOURCE
