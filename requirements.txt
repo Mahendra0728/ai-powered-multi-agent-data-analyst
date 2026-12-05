@@ -8,3 +8,4 @@ langgraph
 matplotlib
 seaborn
 plotly
+SQLAlchemy
